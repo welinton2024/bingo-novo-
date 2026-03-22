@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Bingo da Matemática</title>
+
+<style>
+body{
+  font-family: Arial;
+  text-align:center;
+  background:#f4f6f8;
+  margin:0;
+}
+
+h1{font-size:2.2rem;}
+
+.container{padding:20px;}
+
+.box{
+  margin:20px auto;
+  padding:40px;
+  max-width:700px;
+  background:white;
+  border-radius:15px;
+  font-size:3rem;
+  font-weight:900;
+  box-shadow:0 0 15px rgba(0,0,0,0.15);
+}
+
+button{
+  padding:12px 18px;
+  margin:5px;
+  border:none;
+  border-radius:8px;
+  cursor:pointer;
+  font-size:18px;
+}
+
+#sortearBtn{background:#007BFF;color:white;}
+#resetarBtn{background:#dc3545;color:white;}
+#mostrarBtn{background:#28a745;color:white;}
+
+.ops{margin:10px 0;font-size:16px;}
+
+.sorteados{
+  margin-top:20px;
+  font-weight:bold;
+  word-wrap:break-word;
+}
+</style>
+</head>
+
+<body>
+
+<h1>🎯 Bingo da Matemática</h1>
+
+<div class="container">
+
+<label>Nível:</label><br>
+<select id="nivel">
+  <option value="facil">Fácil</option>
+  <option value="medio">Médio</option>
+  <option value="dificil">Difícil</option>
+  <option value="hard">Hard</option>
+</select>
+
+<br><br>
+
+<div class="ops">
+  <label><input type="checkbox" value="+" checked> Soma</label>
+  <label><input type="checkbox" value="-" checked> Subtração</label>
+  <label><input type="checkbox" value="*"> Multiplicação</label>
+  <label><input type="checkbox" value="/"> Divisão</label>
+</div>
+
+<div class="box" id="operacao">Clique em Sortear</div>
+
+<button id="sortearBtn">Sortear</button>
+<button id="resetarBtn">Resetar</button>
+<button id="mostrarBtn">Mostrar</button>
+
+<h3>Já sorteados:</h3>
+<div id="sorteados"></div>
+
+</div>
+
+<script>
+
+let restantes = Array.from({length:75},(_,i)=>i+1);
+let usados = new Set();
+let sorteios = [];
+
+const opEl = document.getElementById("operacao");
+const sorteadosEl = document.getElementById("sorteados");
+
+function cor(op){
+  if(op.includes("+")) return "green";
+  if(op.includes("-")) return "red";
+  if(op.includes("×")) return "blue";
+  if(op.includes("÷")) return "purple";
+  return "black";
+}
+
+function falar(texto){
+  let msg = new SpeechSynthesisUtterance(
+    texto.replace("×"," vezes ")
+         .replace("+"," mais ")
+         .replace("-"," menos ")
+         .replace("÷"," dividido por ")
+  );
+  msg.lang="pt-BR";
+  msg.rate=0.9;
+  speechSynthesis.cancel();
+  speechSynthesis.speak(msg);
+}
+
+function getOps(){
+  return Array.from(document.querySelectorAll(".ops input:checked"))
+    .map(i=>i.value);
+}
+
+// ================= MULTIPLICAÇÃO SEM 1 =================
+function multSem1(resultado, ops){
+  for(let i=2;i<=9;i++){
+    if(resultado%i===0){
+      let j=resultado/i;
+      if(j>=2 && j<=9){
+        ops.push(`${i} × ${j}`);
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+// ================= GERADOR =================
+function gerarOperacao(resultado){
+
+  let ops=[];
+  let nivel=document.getElementById("nivel").value;
+  let sel=getOps();
+
+  function add(op){ if(op) ops.push(op); }
+
+  // ================= FACIL =================
+  if(nivel==="facil"){
+
+    if(sel.includes("+")){
+      let a=Math.floor(Math.random()*resultado)+1;
+      let b=resultado-a;
+      if(b>0) add(`${a} + ${b}`);
+    }
+
+    if(sel.includes("-")){
+      let a=resultado+Math.floor(Math.random()*20)+1;
+      let b=a-resultado;
+      add(`${a} - ${b}`);
+    }
+
+    if(sel.includes("*")){
+      multSem1(resultado,ops);
+    }
+
+    if(sel.includes("/")){
+      let b=Math.floor(Math.random()*8)+2;
+      let a=resultado*b;
+      if(a<=75) add(`${a} ÷ ${b}`);
+    }
+  }
+
+  // ================= MEDIO (CORRIGIDO TOTAL) =================
+  else if(nivel==="medio"){
+
+    let gerou=false;
+
+    // soma/subtração combinada
+    if(sel.includes("+") && sel.includes("-")){
+      for(let i=0;i<10;i++){
+        let a=Math.floor(Math.random()*60)+10;
+        let b=Math.floor(Math.random()*60)+10;
+        let c=a+b-resultado;
+        if(c>=0 && c<=75){
+          add(`${a} + ${b} - ${c}`);
+          gerou=true;
+          break;
+        }
+      }
+    }
+
+    // multiplicação
+    if(sel.includes("*")){
+      gerou = multSem1(resultado,ops) || gerou;
+    }
+
+    // divisão
+    if(sel.includes("/")){
+      let b=Math.floor(Math.random()*8)+2;
+      let a=resultado*b;
+      if(a<=75){
+        add(`${a} ÷ ${b}`);
+        gerou=true;
+      }
+    }
+
+    // fallback garantido (NUNCA falha)
+    if(!gerou){
+      add(`${resultado} + 0`);
+    }
+  }
+
+  // ================= DIFICIL (ESTÁVEL) =================
+  else if(nivel==="dificil"){
+
+    let gerou=false;
+
+    function tryAdd(op){ if(op){ ops.push(op); gerou=true; } }
+
+    if(sel.includes("+") && sel.includes("-")){
+      for(let i=0;i<15;i++){
+        let a=Math.floor(Math.random()*60)+10;
+        let b=Math.floor(Math.random()*60)+10;
+        let c=a+b-resultado;
+        if(c>=0 && c<=75){
+          tryAdd(`${a} + ${b} - ${c}`);
+          break;
+        }
+      }
+    }
+
+    if(sel.includes("*") && sel.includes("+")){
+      for(let i=2;i<=9;i++){
+        for(let j=2;j<=9;j++){
+          let base=i*j;
+          let c=resultado-base;
+          if(c>=0 && c<=20){
+            tryAdd(`${i} × ${j} + ${c}`);
+            break;
+          }
+        }
+        if(gerou) break;
+      }
+    }
+
+    if(sel.includes("/") && sel.includes("-")){
+      for(let i=2;i<=8;i++){
+        let a=i*(Math.floor(Math.random()*9)+2);
+        let c=Math.floor(Math.random()*10);
+        if(Number.isInteger(a/i) && a/i - c === resultado){
+          tryAdd(`${a} ÷ ${i} - ${c}`);
+          break;
+        }
+      }
+    }
+
+    if(!gerou){
+      tryAdd(`${resultado} + 0`);
+    }
+  }
+
+  // ================= HARD =================
+  else if(nivel==="hard"){
+
+    let gerou=false;
+
+    function tryAdd(op){ if(op){ ops.push(op); gerou=true; } }
+
+    if(sel.includes("*") && sel.includes("+")){
+      let a=Math.floor(Math.random()*9)+2;
+      let b=Math.floor(Math.random()*9)+2;
+      let c=Math.floor(Math.random()*10)+1;
+      let r=a*b+c;
+      if(r<=75) tryAdd(`${a} × ${b} + ${c}`);
+    }
+
+    if(sel.includes("*") && sel.includes("-")){
+      let a=Math.floor(Math.random()*9)+2;
+      let b=Math.floor(Math.random()*9)+2;
+      let c=Math.floor(Math.random()*10)+1;
+      let r=a*b-c;
+      if(r>0 && r<=75) tryAdd(`${a} × ${b} - ${c}`);
+    }
+
+    if(sel.includes("/") && sel.includes("+")){
+      let e=Math.floor(Math.random()*8)+2;
+      let d=e*(Math.floor(Math.random()*9)+2);
+      let c=Math.floor(Math.random()*10)+1;
+      let r=d/e + c;
+      if(Number.isInteger(d/e) && r<=75) tryAdd(`${d} ÷ ${e} + ${c}`);
+    }
+
+    if(sel.includes("/") && sel.includes("-")){
+      let e=Math.floor(Math.random()*8)+2;
+      let d=e*(Math.floor(Math.random()*9)+2);
+      let c=Math.floor(Math.random()*10)+1;
+      let r=d/e - c;
+      if(Number.isInteger(d/e) && r>0) tryAdd(`${d} ÷ ${e} - ${c}`);
+    }
+
+    if(!gerou){
+      tryAdd(`${resultado} + 0`);
+    }
+  }
+
+  return ops;
+}
+
+// ================= SORTEAR =================
+document.getElementById("sortearBtn").addEventListener("click",()=>{
+
+  if(restantes.length===0){
+    opEl.textContent="Fim do Bingo!";
+    return;
+  }
+
+  let i=Math.floor(Math.random()*restantes.length);
+  let num=restantes.splice(i,1)[0];
+
+  usados.add(num);
+
+  let ops=gerarOperacao(num);
+  let expr=ops[Math.floor(Math.random()*ops.length)];
+
+  opEl.innerHTML=`<span style="color:${cor(expr)}">${expr}</span>`;
+  falar(expr);
+
+  sorteios.push({op:expr,resultado:num});
+
+  sorteadosEl.innerHTML=sorteios
+    .map(o=>`<span style="color:${cor(o.op)}">${o.op}</span>`)
+    .join(" ⟡ ");
+});
+
+// ================= RESET =================
+document.getElementById("resetarBtn").addEventListener("click",()=>{
+  restantes=Array.from({length:75},(_,i)=>i+1);
+  usados=new Set();
+  sorteios=[];
+  opEl.textContent="Clique em Sortear";
+  sorteadosEl.innerHTML="";
+});
+
+// ================= MOSTRAR =================
+document.getElementById("mostrarBtn").addEventListener("click",()=>{
+
+  const win=window.open();
+  const doc=win.document;
+
+  doc.body.innerHTML="<h1>🎯 Resultados do Bingo</h1>";
+
+  let table=document.createElement("table");
+  table.style.width="100%";
+  table.style.fontFamily="Arial";
+  table.style.fontSize="18px";
+  table.style.borderCollapse="collapse";
+
+  table.innerHTML=`
+    <tr style="background:#007BFF;color:white;">
+      <th style="padding:10px;">Operação</th>
+      <th style="padding:10px;">Resultado</th>
+    </tr>
+  `;
+
+  sorteios.forEach(o=>{
+    let row=document.createElement("tr");
+    row.innerHTML=`
+      <td style="padding:10px;border:1px solid #ccc;">${o.op}</td>
+      <td style="padding:10px;border:1px solid #ccc;"><b>${o.resultado}</b></td>
+    `;
+    table.appendChild(row);
+  });
+
+  doc.body.appendChild(table);
+});
+
+</script>
+
+</body>
+</html>

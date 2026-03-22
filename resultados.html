@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <title>Resultados do Bingo</title>
+
+  <style>
+    body {
+      font-family: Arial;
+      padding: 20px;
+      background: #f4f6f8;
+    }
+
+    h1 {
+      text-align: center;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 20px;
+      background: white;
+    }
+
+    td, th {
+      border: 1px solid #ccc;
+      padding: 10px;
+      text-align: center;
+    }
+
+    th {
+      background: #007BFF;
+      color: white;
+    }
+  </style>
+</head>
+
+<body>
+
+<h1>Resultados do Bingo</h1>
+
+<table>
+  <tr>
+    <th>Operação</th>
+    <th>Resultado</th>
+  </tr>
+  <tbody id="tabela"></tbody>
+</table>
+
+<script>
+  const dados = JSON.parse(localStorage.getItem("bingoResultados")) || [];
+
+  function calcular(expr) {
+  return eval(
+    expr
+      .replace("×", "*")
+      .replace("÷", "/")
+  );
+}
+
+  const tabela = document.getElementById("tabela");
+
+  dados.forEach(op => {
+    const tr = document.createElement("tr");
+
+    tr.innerHTML = `
+      <td>${op}</td>
+      <td>${calcular(op)}</td>
+    `;
+
+    tabela.appendChild(tr);
+  });
+</script>
+
+</body>
+</html>
